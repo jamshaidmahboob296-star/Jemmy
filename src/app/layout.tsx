@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { AuthProvider } from "@/components/AuthContext";
+import Providers from "@/components/Providers";
 import Header from "@/components/Header";
 import Sidebar from "@/components/Sidebar";
 import Footer from "@/components/Footer";
@@ -29,14 +29,14 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-[#0a0a0a]">
-        <AuthProvider>
+        <Providers>
           <Header />
           <div className="flex flex-1">
             <Sidebar />
             <main className="flex-1">{children}</main>
           </div>
           <Footer />
-        </AuthProvider>
+        </Providers>
       </body>
     </html>
   );

@@ -1,11 +1,11 @@
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { getAnySession } from "@/lib/auth";
 import { spinSlots, spinRoulette, playBlackjack, rollDice } from "@/lib/games";
 import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
   try {
-    const session = await getSession();
+    const session = await getAnySession();
     if (!session) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

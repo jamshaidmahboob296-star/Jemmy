@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react";
+import { signIn, signOut, useSession } from "next-auth/react";
 
 interface User {
   id: string;
@@ -15,6 +16,7 @@ interface AuthContextType {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, username: string, password: string) => Promise<void>;
+  loginWithProvider: (provider: string) => Promise<void>;
   logout: () => void;
   refreshBalance: () => Promise<void>;
   updateBalance: (newBalance: number) => void;
@@ -23,6 +25,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { data: session, status } = useSession();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -32,17 +35,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (res.ok) {
         const data = await res.json();
         setUser(data.user);
+        return;
       }
     } catch {
-      // not logged in
-    } finally {
-      setLoading(false);
+      // not logged in via custom JWT
     }
-  }, []);
+
+    if (session?.user) {
+      const sessionUser = session.user as Record<string, unknown>;
+      setUser({
+        id: (sessionUser.id as string) || "",
+        email: sessionUser.email as string || "",
+        username: (sessionUser.username as string) || sessionUser.name as string || "",
+        balance: (sessionUser.balance as number) || 0,
+      });
+    }
+
+    setLoading(false);
+  }, [session]);
 
   useEffect(() => {
-    fetchUser();
-  }, [fetchUser]);
+    if (status !== "loading") {
+      fetchUser();
+    }
+  }, [fetchUser, status]);
 
   const login = async (email: string, password: string) => {
     const res = await fetch("/api/auth/login", {
@@ -66,9 +82,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(data.user);
   };
 
+  const loginWithProvider = async (provider: string) => {
+    await signIn(provider, { callbackUrl: "/" });
+  };
+
   const logout = () => {
     document.cookie = "token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT";
     setUser(null);
+    signOut({ callbackUrl: "/" });
   };
 
   const refreshBalance = async () => {
@@ -88,7 +109,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshBalance, updateBalance }}>
+    <AuthContext.Provider
+      value={{ user, loading, login, register, loginWithProvider, logout, refreshBalance, updateBalance }}
+    >
       {children}
     </AuthContext.Provider>
   );

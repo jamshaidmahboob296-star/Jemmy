@@ -1,5 +1,8 @@
 import jwt from "jsonwebtoken";
 import { cookies } from "next/headers";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/next-auth-options";
+import { prisma } from "@/lib/db";
 
 const JWT_SECRET = process.env.JWT_SECRET || "fallback-secret";
 
@@ -26,4 +29,21 @@ export async function getSession(): Promise<JWTPayload | null> {
   const token = cookieStore.get("token")?.value;
   if (!token) return null;
   return verifyToken(token);
+}
+
+export async function getAnySession(): Promise<JWTPayload | null> {
+  const jwtSession = await getSession();
+  if (jwtSession) return jwtSession;
+
+  const nextAuthSession = await getServerSession(authOptions);
+  if (nextAuthSession?.user?.email) {
+    const user = await prisma.user.findUnique({
+      where: { email: nextAuthSession.user.email },
+    });
+    if (user) {
+      return { userId: user.id, email: user.email, username: user.username };
+    }
+  }
+
+  return null;
 }
